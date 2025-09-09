@@ -1,46 +1,63 @@
-# Getting Started with Create React App
+# Citation Annotation Tool
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A web application for annotating citation relationships in conversational data. This tool allows users to upload JSONL files containing conversation data and manually annotate citations between source text and generated responses.
 
-## Available Scripts
+## Features
 
-In the project directory, you can run:
+- **File Upload**: Support for JSONL format files with conversation data
+- **Dual-Panel Display**: Side-by-side view of source text and generated text
+- **Citation Management**: Add, edit, and delete citation relationships
+- **Interactive Text Selection**: Click and drag to select text spans for citations
+- **Navigation Controls**: Browse through multiple data entries
+- **Export Functionality**: Export annotated data back to JSONL format
+- **Statistics Display**: Track progress with current row and citation counts
 
-### `npm start`
+## Installation
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+1. Clone the repository or download the source code
+2. Navigate to the project directory
+3. Install dependencies:
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+```bash
+npm install
+```
 
-### `npm test`
+## Usage
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+### Starting the Application
 
-### `npm run build`
+Run the development server:
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+```bash
+npm start
+```
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+Open [http://localhost:3000](http://localhost:3000) to view the application in your browser.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### Using the Tool
 
-### `npm run eject`
+1. **Upload Data**: Click "Choose File" to upload a JSONL file containing your conversation data
+2. **Navigate**: Use Previous/Next buttons to browse through data entries
+3. **Annotate Citations**: 
+   - Click "Add Citation" to create a new citation relationship
+   - Select text spans in either the source or generated text panels
+   - Edit citation details including start/end indices and explanations
+   - Save or delete citations as needed
+4. **Export Results**: Click "Export JSONL" to download your annotated data
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+### Data Format
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+The application expects JSONL files where each line contains a JSON object with a `msgs` array containing:
+- Index 1: Source/input text message
+- Index 2: Generated/output text message  
+- Index 3: Citations data (will be created/updated by the tool)
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+### Building for Production
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+To create a production build:
 
-## Learn More
+```bash
+npm run build
+```
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
+The build folder will contain the optimized production files ready for deployment.
