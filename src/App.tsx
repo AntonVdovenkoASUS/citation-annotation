@@ -11,16 +11,20 @@ function App() {
   const [data, setData] = useState<DataRow[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [editingCitation, setEditingCitation] = useState<number | null>(null);
+  const [editingEvidenceIndex, setEditingEvidenceIndex] = useState<number | null>(null);
   const [mode, setMode] = useState<'browse' | 'edit' | 'select'>('browse');
   const [selectedText, setSelectedText] = useState<{
     input?: { start: number; end: number; text: string };
     output?: { start: number; end: number; text: string };
   }>({});
+  const [leftPanelWidth, setLeftPanelWidth] = useState(50); // Percentage
+  const [isBottomPanelCollapsed, setIsBottomPanelCollapsed] = useState(false);
 
   const handleFileUpload = useCallback((parsedData: DataRow[]) => {
     setData(parsedData);
     setCurrentIndex(0);
     setEditingCitation(null);
+    setEditingEvidenceIndex(null);
     setMode('browse');
   }, []);
 
@@ -28,10 +32,12 @@ function App() {
     if (direction === 'prev' && currentIndex > 0) {
       setCurrentIndex(currentIndex - 1);
       setEditingCitation(null);
+      setEditingEvidenceIndex(null);
       setMode('browse');
     } else if (direction === 'next' && currentIndex < data.length - 1) {
       setCurrentIndex(currentIndex + 1);
       setEditingCitation(null);
+      setEditingEvidenceIndex(null);
       setMode('browse');
     }
   }, [currentIndex, data.length]);
@@ -47,6 +53,7 @@ function App() {
 
   const handleEditCitation = useCallback((index: number) => {
     setEditingCitation(index);
+    setEditingEvidenceIndex(null);
     setMode('edit');
     setSelectedText({});
   }, []);
@@ -61,6 +68,7 @@ function App() {
       citations.splice(index, 1);
       setData(newData);
       setEditingCitation(null);
+      setEditingEvidenceIndex(null);
       setMode('browse');
     }
   }, [data, currentIndex]);
@@ -73,6 +81,7 @@ function App() {
     citations[editingCitation] = updatedCitation;
     setData(newData);
     setEditingCitation(null);
+    setEditingEvidenceIndex(null);
     setMode('browse');
     setSelectedText({});
   }, [data, currentIndex, editingCitation]);
@@ -103,12 +112,23 @@ function App() {
         citations: []
       };
     }
-    const citations = newData[currentIndex].msgs[3].qwen3_8b_citations!.citations;
+    const citations = newData[currentIndex].msgs[3]?.qwen3_8b_citations?.citations || [];
     citations.push(newCitation);
     setData(newData);
     setEditingCitation(citations.length - 1);
+    setEditingEvidenceIndex(null);
     setMode('edit');
   }, [data, currentIndex]);
+
+  const handleEditEvidence = useCallback((evidenceIndex: number | null) => {
+    setEditingEvidenceIndex(evidenceIndex);
+  }, []);
+
+  const handleToggleBottomPanel = useCallback(() => {
+    setIsBottomPanelCollapsed(prev => !prev);
+  }, []);
+
+
 
   const currentRow = data[currentIndex];
   const inputText = currentRow?.msgs[1]?.content || '';
@@ -123,7 +143,7 @@ function App() {
         </div>
       ) : (
         <div className="h-screen flex flex-col">
-          <header className="bg-white border-b px-6 py-4">
+          <header className="bg-white border-b px-6 py-4 flex-shrink-0">
             <div className="flex items-center justify-between">
               <h1 className="text-xl font-semibold text-gray-900">Data Annotation Tool</h1>
               <div className="flex items-center space-x-4">
@@ -134,9 +154,19 @@ function App() {
           </header>
 
           {/* Main Content */}
-          <div className="flex-1 flex overflow-hidden">
+          <div 
+            className="flex overflow-hidden main-content"
+            style={{
+              height: isBottomPanelCollapsed
+                ? 'calc(100vh - 64px - 48px - 64px)' // header - collapsed panel - navigation
+                : 'calc(65vh - 64px - 64px)' // 65% for main content (35% for citations)
+            }}
+          >
             {/* Left Panel - Input Text */}
-            <div className="w-1/2 border-r bg-white">
+            <div 
+              className="border-r bg-white" 
+              style={{ width: `${leftPanelWidth}%` }}
+            >
               <div className="h-full flex flex-col">
                 <div className="px-4 py-2 bg-blue-50 border-b">
                   <h2 className="text-sm font-medium text-gray-700">Source Text</h2>
@@ -149,13 +179,18 @@ function App() {
                     onTextSelect={handleTextSelection}
                     mode={mode}
                     editingCitation={editingCitation}
+                    editingEvidenceIndex={editingEvidenceIndex}
                   />
                 </div>
               </div>
             </div>
 
+
             {/* Right Panel - Output Text */}
-            <div className="w-1/2 bg-white">
+            <div 
+              className="bg-white flex-1" 
+              style={{ width: `${100 - leftPanelWidth}%` }}
+            >
               <div className="h-full flex flex-col">
                 <div className="px-4 py-2 bg-green-50 border-b">
                   <h2 className="text-sm font-medium text-gray-700">Generated Text</h2>
@@ -168,42 +203,79 @@ function App() {
                     onTextSelect={handleTextSelection}
                     mode={mode}
                     editingCitation={editingCitation}
+                    editingEvidenceIndex={editingEvidenceIndex}
                   />
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="bg-white border-t">
-            <div className="px-4 py-3">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-medium text-gray-900">Citations</h3>
-                <button
-                  onClick={handleAddCitation}
-                  className="px-3 py-2 bg-blue-500 text-white text-sm rounded hover:bg-blue-600"
-                >
-                  Add Citation
-                </button>
+
+          <div 
+            className="bg-white border-t overflow-hidden"
+            style={{ 
+              height: isBottomPanelCollapsed 
+                ? '48px' 
+                : '35vh'
+            }}
+          >
+            <div className="h-full flex flex-col">
+              <div className="flex items-center justify-between px-4 py-3 border-b bg-gray-50">
+                <div className="flex items-center space-x-3">
+                  <h3 className="text-lg font-medium text-gray-900">Citations</h3>
+                  {isBottomPanelCollapsed && (
+                    <span className="text-sm text-gray-500">({citations.length} citations)</span>
+                  )}
+                </div>
+                <div className="flex items-center space-x-2">
+                  {isBottomPanelCollapsed && (
+                    <button
+                      onClick={handleToggleBottomPanel}
+                      className="w-8 h-8 bg-blue-100 text-blue-600 rounded-full hover:bg-blue-200 flex items-center justify-center transition-all"
+                      title="Expand citation panel"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 15l7-7 7 7" />
+                      </svg>
+                    </button>
+                  )}
+                  {!isBottomPanelCollapsed && (
+                    <button
+                      onClick={handleAddCitation}
+                      className="px-3 py-2 bg-blue-500 text-white text-sm rounded hover:bg-blue-600"
+                    >
+                      Add Citation
+                    </button>
+                  )}
+                </div>
               </div>
-              <CitationList
-                citations={citations}
-                editingIndex={editingCitation}
-                onEdit={handleEditCitation}
-                onDelete={handleDeleteCitation}
-                onSave={handleSaveCitation}
-                selectedText={selectedText}
-                mode={mode}
-                onModeChange={setMode}
-              />
+              {!isBottomPanelCollapsed && (
+                <div className="flex-1 overflow-auto px-4 py-3">
+                  <CitationList
+                    citations={citations}
+                    editingIndex={editingCitation}
+                    editingEvidenceIndex={editingEvidenceIndex}
+                    onEdit={handleEditCitation}
+                    onDelete={handleDeleteCitation}
+                    onSave={handleSaveCitation}
+                    onEditEvidence={handleEditEvidence}
+                    selectedText={selectedText}
+                    mode={mode}
+                    onModeChange={setMode}
+                  />
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Navigation */}
-          <NavigationControls
-            currentIndex={currentIndex}
-            totalCount={data.length}
-            onNavigate={handleNavigate}
-          />
+          {/* Navigation - Fixed at bottom */}
+          <div className="flex-shrink-0">
+            <NavigationControls
+              currentIndex={currentIndex}
+              totalCount={data.length}
+              onNavigate={handleNavigate}
+            />
+          </div>
         </div>
       )}
     </div>

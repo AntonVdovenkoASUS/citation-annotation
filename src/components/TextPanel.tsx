@@ -8,6 +8,7 @@ interface TextPanelProps {
   onTextSelect: (panel: 'input' | 'output', start: number, end: number, text: string) => void;
   mode: 'browse' | 'edit' | 'select';
   editingCitation: number | null;
+  editingEvidenceIndex?: number | null;
 }
 
 const TextPanel: React.FC<TextPanelProps> = ({
@@ -16,14 +17,22 @@ const TextPanel: React.FC<TextPanelProps> = ({
   panel,
   onTextSelect,
   mode,
-  editingCitation
+  editingCitation,
+  editingEvidenceIndex
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Get all spans that need highlighting
   const highlights = useMemo(() => {
     const colors = ['bg-yellow-200', 'bg-green-200', 'bg-blue-200', 'bg-pink-200', 'bg-purple-200'];
-    const spans: Array<{ start: number; end: number; color: string; citationIndex: number }> = [];
+    const spans: Array<{ 
+      start: number; 
+      end: number; 
+      color: string; 
+      citationIndex: number;
+      evidenceIndex?: number;
+      isEditingEvidence?: boolean;
+    }> = [];
     
     citations.forEach((citation, citationIndex) => {
       const color = colors[citationIndex % colors.length];
@@ -36,13 +45,16 @@ const TextPanel: React.FC<TextPanelProps> = ({
           citationIndex
         });
       } else {
-        citation.cited_evidence_snippets.forEach(snippet => {
+        citation.cited_evidence_snippets.forEach((snippet, evidenceIndex) => {
           if (snippet.start_index_in_input >= 0 && snippet.end_index_in_input >= 0) {
+            const isEditingEvidence = editingCitation === citationIndex && editingEvidenceIndex === evidenceIndex;
             spans.push({
               start: snippet.start_index_in_input,
               end: snippet.end_index_in_input,
               color,
-              citationIndex
+              citationIndex,
+              evidenceIndex,
+              isEditingEvidence
             });
           }
         });
@@ -50,7 +62,7 @@ const TextPanel: React.FC<TextPanelProps> = ({
     });
     
     return spans.sort((a, b) => a.start - b.start);
-  }, [citations, panel]);
+  }, [citations, panel, editingCitation, editingEvidenceIndex]);
 
   // Render text with highlights
   const renderHighlightedText = () => {
@@ -73,11 +85,16 @@ const TextPanel: React.FC<TextPanelProps> = ({
 
       // Add highlighted text
       const isEditing = editingCitation === highlight.citationIndex;
+      const isEditingThisEvidence = highlight.isEditingEvidence;
+      const titleText = panel === 'input' && typeof highlight.evidenceIndex === 'number' 
+        ? `Citation #${highlight.citationIndex + 1} - Evidence #${highlight.evidenceIndex + 1}` 
+        : `Citation #${highlight.citationIndex + 1}`;
+      
       elements.push(
         <span
           key={`highlight-${index}`}
-          className={`${highlight.color} ${isEditing ? 'ring-2 ring-blue-500' : ''} cursor-pointer hover:opacity-80 whitespace-pre-wrap`}
-          title={`Citation #${highlight.citationIndex + 1}`}
+          className={`${highlight.color} ${isEditing ? 'ring-2 ring-blue-500' : ''} ${isEditingThisEvidence ? 'ring-4 ring-red-500' : ''} cursor-pointer hover:opacity-80 whitespace-pre-wrap`}
+          title={titleText}
         >
           {text.substring(highlight.start, highlight.end)}
         </span>
