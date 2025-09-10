@@ -17,7 +17,7 @@ function App() {
     input?: { start: number; end: number; text: string };
     output?: { start: number; end: number; text: string };
   }>({});
-  const [leftPanelWidth, setLeftPanelWidth] = useState(50); // Percentage
+  const [leftPanelWidth] = useState(50); // Percentage
   const [isBottomPanelCollapsed, setIsBottomPanelCollapsed] = useState(false);
 
   const handleFileUpload = useCallback((parsedData: DataRow[]) => {
@@ -128,7 +128,14 @@ function App() {
     setIsBottomPanelCollapsed(prev => !prev);
   }, []);
 
-
+  const handleUpdateCitation = useCallback((updatedCitation: Citation) => {
+    if (editingCitation === null || !data[currentIndex]) return;
+    
+    const newData = [...data];
+    const citations = newData[currentIndex].msgs[3]?.qwen3_8b_citations?.citations || [];
+    citations[editingCitation] = updatedCitation;
+    setData(newData);
+  }, [data, currentIndex, editingCitation]);
 
   const currentRow = data[currentIndex];
   const inputText = currentRow?.msgs[1]?.content || '';
@@ -185,7 +192,6 @@ function App() {
               </div>
             </div>
 
-
             {/* Right Panel - Output Text */}
             <div 
               className="bg-white flex-1" 
@@ -209,7 +215,6 @@ function App() {
               </div>
             </div>
           </div>
-
 
           <div 
             className="bg-white border-t overflow-hidden"
@@ -259,6 +264,7 @@ function App() {
                     onDelete={handleDeleteCitation}
                     onSave={handleSaveCitation}
                     onEditEvidence={handleEditEvidence}
+                    onUpdateCitation={handleUpdateCitation}
                     selectedText={selectedText}
                     mode={mode}
                     onModeChange={setMode}

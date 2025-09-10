@@ -64,55 +64,125 @@ const TextPanel: React.FC<TextPanelProps> = ({
     return spans.sort((a, b) => a.start - b.start);
   }, [citations, panel, editingCitation, editingEvidenceIndex]);
 
-  // Render text with highlights
-  const renderHighlightedText = () => {
+  // Create segments with overlapping highlights
+  const createSegments = () => {
     if (highlights.length === 0) {
-      return <span className="whitespace-pre-wrap">{text}</span>;
+      return [{ start: 0, end: text.length, highlights: [] }];
     }
 
-    const elements: React.ReactElement[] = [];
-    let lastIndex = 0;
+    // Get all unique positions where highlights start or end
+    const positions = new Set<number>([0, text.length]);
+    highlights.forEach(highlight => {
+      positions.add(highlight.start);
+      positions.add(highlight.end);
+    });
+    
+    const sortedPositions = Array.from(positions).sort((a, b) => a - b);
+    
+    // Create segments between positions
+    const segments = [];
+    for (let i = 0; i < sortedPositions.length - 1; i++) {
+      const start = sortedPositions[i];
+      const end = sortedPositions[i + 1];
+      
+      // Find all highlights that contain this segment
+      const segmentHighlights = highlights.filter(highlight => 
+        highlight.start <= start && highlight.end >= end
+      );
+      
+      segments.push({ start, end, highlights: segmentHighlights });
+    }
+    
+    return segments;
+  };
 
-    highlights.forEach((highlight, index) => {
-      // Add normal text before highlight
-      if (lastIndex < highlight.start) {
-        elements.push(
-          <span key={`text-${index}`} className="whitespace-pre-wrap">
-            {text.substring(lastIndex, highlight.start)}
+  // Mix colors for overlapping highlights
+  const mixColors = (segmentHighlights: Array<{ 
+    start: number; 
+    end: number; 
+    color: string; 
+    citationIndex: number;
+    evidenceIndex?: number;
+    isEditingEvidence?: boolean;
+  }>) => {
+    if (segmentHighlights.length === 0) return '';
+    
+    // Color mapping from CSS class to hex color
+    const colorToHex: Record<string, string> = {
+      'bg-yellow-200': '#fef3c7',
+      'bg-green-200': '#bbf7d0', 
+      'bg-blue-200': '#bfdbfe',
+      'bg-pink-200': '#fbcfe8',
+      'bg-purple-200': '#e9d5ff'
+    };
+    
+    if (segmentHighlights.length === 1) {
+      return colorToHex[segmentHighlights[0].color] || '#e5e7eb';
+    }
+    
+    // Color mixing logic - blend multiple background colors
+    const hexColors = segmentHighlights.map((h: { color: string }) => colorToHex[h.color] || '#e5e7eb');
+    
+    // Simple color mixing - average the RGB values
+    const avgColor = hexColors.reduce((acc: { r: number; g: number; b: number }, color: string) => {
+      const r = parseInt(color.slice(1, 3), 16);
+      const g = parseInt(color.slice(3, 5), 16);
+      const b = parseInt(color.slice(5, 7), 16);
+      return {
+        r: acc.r + r,
+        g: acc.g + g,
+        b: acc.b + b
+      };
+    }, { r: 0, g: 0, b: 0 });
+    
+    const count = hexColors.length;
+    const mixedR = Math.round(avgColor.r / count);
+    const mixedG = Math.round(avgColor.g / count);
+    const mixedB = Math.round(avgColor.b / count);
+    
+    return `rgb(${mixedR}, ${mixedG}, ${mixedB})`;
+  };
+
+  // Render text with highlights
+  const renderHighlightedText = () => {
+    const segments = createSegments();
+    
+    return segments.map((segment, index) => {
+      const segmentText = text.substring(segment.start, segment.end);
+      
+      if (segment.highlights.length === 0) {
+        return (
+          <span key={`segment-${index}`} className="whitespace-pre-wrap">
+            {segmentText}
           </span>
         );
       }
-
-      // Add highlighted text
-      const isEditing = editingCitation === highlight.citationIndex;
-      const isEditingThisEvidence = highlight.isEditingEvidence;
-      const titleText = panel === 'input' && typeof highlight.evidenceIndex === 'number' 
-        ? `Citation #${highlight.citationIndex + 1} - Evidence #${highlight.evidenceIndex + 1}` 
-        : `Citation #${highlight.citationIndex + 1}`;
       
-      elements.push(
+      // Check for editing states
+      const isEditing = segment.highlights.some((h: { citationIndex: number }) => editingCitation === h.citationIndex);
+      const isEditingEvidence = segment.highlights.some((h: { isEditingEvidence?: boolean }) => h.isEditingEvidence);
+      
+      // Create title text with all citations
+      const titleParts = segment.highlights.map((h: { citationIndex: number; evidenceIndex?: number }) => 
+        panel === 'input' && typeof h.evidenceIndex === 'number' 
+          ? `Citation #${h.citationIndex + 1} - Evidence #${h.evidenceIndex + 1}` 
+          : `Citation #${h.citationIndex + 1}`
+      );
+      const titleText = titleParts.join(', ');
+      
+      const backgroundColor = mixColors(segment.highlights);
+      
+      return (
         <span
-          key={`highlight-${index}`}
-          className={`${highlight.color} ${isEditing ? 'ring-2 ring-blue-500' : ''} ${isEditingThisEvidence ? 'ring-4 ring-red-500' : ''} cursor-pointer hover:opacity-80 whitespace-pre-wrap`}
+          key={`segment-${index}`}
+          className={`${isEditing ? 'ring-2 ring-blue-500' : ''} ${isEditingEvidence ? 'ring-4 ring-red-500' : ''} cursor-pointer hover:opacity-80 whitespace-pre-wrap`}
+          style={{ backgroundColor }}
           title={titleText}
         >
-          {text.substring(highlight.start, highlight.end)}
+          {segmentText}
         </span>
       );
-
-      lastIndex = highlight.end;
     });
-
-    // Add final normal text
-    if (lastIndex < text.length) {
-      elements.push(
-        <span key="text-last" className="whitespace-pre-wrap">
-          {text.substring(lastIndex)}
-        </span>
-      );
-    }
-
-    return elements;
   };
 
   const handleMouseUp = () => {

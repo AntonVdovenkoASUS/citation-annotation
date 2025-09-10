@@ -9,6 +9,7 @@ interface CitationListProps {
   onDelete: (index: number) => void;
   onSave: (citation: Citation) => void;
   onEditEvidence?: (evidenceIndex: number | null) => void;
+  onUpdateCitation?: (citation: Citation) => void;
   selectedText: {
     input?: { start: number; end: number; text: string };
     output?: { start: number; end: number; text: string };
@@ -25,6 +26,7 @@ const CitationList: React.FC<CitationListProps> = ({
   onDelete,
   onSave,
   onEditEvidence,
+  onUpdateCitation,
   selectedText,
   mode,
   onModeChange
@@ -68,6 +70,8 @@ const CitationList: React.FC<CitationListProps> = ({
         outputStart: outputText.start.toString(),
         outputEnd: outputText.end.toString()
       }));
+      
+      // Don't update parent component here - wait for manual input changes
     }
   }, [selectedText.output, editingCitation]);
 
@@ -96,6 +100,8 @@ const CitationList: React.FC<CitationListProps> = ({
           inputStart: inputText.start.toString(),
           inputEnd: inputText.end.toString()
         }));
+        
+        // Don't update parent component here - wait for manual input changes
       }
     }
   }, [selectedText.input, editingCitation, editingEvidenceIndex]);
@@ -106,17 +112,20 @@ const CitationList: React.FC<CitationListProps> = ({
     if (!editingCitation) return;
     
     const num = parseInt(value) || 0;
+    let updatedCitation: Citation;
     
     if (field === 'outputStart') {
-      setEditingCitation(prev => prev ? {
-        ...prev,
+      updatedCitation = {
+        ...editingCitation,
         statement_start_index_in_analysis: num
-      } : null);
+      };
+      setEditingCitation(updatedCitation);
     } else if (field === 'outputEnd') {
-      setEditingCitation(prev => prev ? {
-        ...prev,
+      updatedCitation = {
+        ...editingCitation,
         statement_end_index_in_analysis: num
-      } : null);
+      };
+      setEditingCitation(updatedCitation);
     } else if ((field === 'inputStart' || field === 'inputEnd') && typeof editingEvidenceIndex === 'number') {
       const evidenceIndex = editingEvidenceIndex; // Assert the type for clarity
       const newSnippets = [...editingCitation.cited_evidence_snippets];
@@ -131,10 +140,16 @@ const CitationList: React.FC<CitationListProps> = ({
         }
       }
       
-      setEditingCitation(prev => prev ? {
-        ...prev,
+      updatedCitation = {
+        ...editingCitation,
         cited_evidence_snippets: newSnippets
-      } : null);
+      };
+      setEditingCitation(updatedCitation);
+    }
+    
+    // Update the parent component's data immediately for real-time highlighting
+    if (updatedCitation! && onUpdateCitation) {
+      onUpdateCitation(updatedCitation);
     }
   };
 
