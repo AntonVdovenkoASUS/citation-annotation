@@ -5,6 +5,19 @@ interface FileUploadProps {
   onFileUpload: (data: DataRow[]) => void;
 }
 
+// Decode Unicode escape sequences like \u5343\u79a7\u5149
+const decodeUnicodeEscapes = (str: string): string => {
+  try {
+    // Replace Unicode escape sequences with actual characters
+    return str.replace(/\\u([0-9a-fA-F]{4})/g, (match, code) => {
+      return String.fromCharCode(parseInt(code, 16));
+    });
+  } catch (error) {
+    console.warn('Failed to decode Unicode escapes:', error);
+    return str;
+  }
+};
+
 const FileUpload: React.FC<FileUploadProps> = ({ onFileUpload }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -35,7 +48,42 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileUpload }) => {
             continue;
           }
           
-          parsedData.push(json);
+          // Decode Unicode escape sequences in content fields and citations
+          const processedJson = { ...json };
+          processedJson.msgs = json.msgs.map((msg: any) => {
+            const processedMsg = { ...msg };
+            
+            // Decode content field
+            if (msg && typeof msg.content === 'string') {
+              processedMsg.content = decodeUnicodeEscapes(msg.content);
+            }
+            
+            // Decode citation fields
+            if (msg?.qwen3_8b_citations?.citations) {
+              processedMsg.qwen3_8b_citations = {
+                ...msg.qwen3_8b_citations,
+                citations: msg.qwen3_8b_citations.citations.map((citation: any) => ({
+                  ...citation,
+                  statement_from_analysis: typeof citation.statement_from_analysis === 'string' 
+                    ? decodeUnicodeEscapes(citation.statement_from_analysis) 
+                    : citation.statement_from_analysis,
+                  explanation: typeof citation.explanation === 'string'
+                    ? decodeUnicodeEscapes(citation.explanation)
+                    : citation.explanation,
+                  cited_evidence_snippets: citation.cited_evidence_snippets?.map((snippet: any) => ({
+                    ...snippet,
+                    text: typeof snippet.text === 'string' 
+                      ? decodeUnicodeEscapes(snippet.text) 
+                      : snippet.text
+                  })) || []
+                }))
+              };
+            }
+            
+            return processedMsg;
+          });
+          
+          parsedData.push(processedJson);
         } catch (error) {
           console.error(`Failed to parse line ${i + 1}:`, error);
         }
