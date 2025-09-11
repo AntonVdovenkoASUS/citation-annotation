@@ -110,7 +110,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileUpload }) => {
     <div className="bg-white p-8 rounded-lg shadow-md">
       <div className="text-center">
         <h3 className="text-lg font-medium text-gray-900 mb-4">Upload JSONL File</h3>
-        <div>
+        <div className="relative">
           <input
             ref={fileInputRef}
             type="file"
@@ -121,12 +121,15 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileUpload }) => {
           />
           <label
             htmlFor="file-upload"
-            className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
+            className="inline-flex items-center px-6 py-3 border border-gray-300 rounded-lg bg-blue-500 hover:bg-blue-600 text-sm font-medium text-white cursor-pointer transition-all"
           >
+            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
             Choose File
           </label>
         </div>
-        <p className="mt-2 text-sm text-gray-500">Select a JSONL file to start annotating</p>
+        <p className="mt-4 text-sm text-gray-500">Select a JSONL file to start annotating</p>
       </div>
     </div>
   );
