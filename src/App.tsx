@@ -1,11 +1,53 @@
 import React, { useState, useCallback } from 'react';
-import { DataRow, Citation } from './types';
+import { DataRow, Citation, SelectedTextInfo, InputPositionMap } from './types';
 import FileUpload from './components/FileUpload';
 import TextPanel from './components/TextPanel';
 import CitationList from './components/CitationList';
 import NavigationControls from './components/NavigationControls';
 import Statistics from './components/Statistics';
 import ExportButton from './components/ExportButton';
+
+// Helper function to resolve display position to JSONPath and relative position
+const resolveDisplayPositionToPath = (
+  displayStart: number,
+  displayEnd: number,
+  text: string,
+  positionMap: InputPositionMap | undefined
+): { path: string | null; relativeStart: number; relativeEnd: number } => {
+  if (!positionMap || positionMap.entries.length === 0) {
+    // No position map - return null path (flat text mode)
+    return { path: null, relativeStart: displayStart, relativeEnd: displayEnd };
+  }
+
+  // Find the entry that contains the selection start
+  for (const entry of positionMap.entries) {
+    if (displayStart >= entry.fieldStartInDisplay && displayStart < entry.fieldEndInDisplay) {
+      // Selection starts in this field
+      const relativeStart = displayStart - entry.fieldStartInDisplay;
+
+      // Check if selection ends in the same field
+      if (displayEnd <= entry.fieldEndInDisplay) {
+        const relativeEnd = displayEnd - entry.fieldStartInDisplay;
+        return {
+          path: entry.jsonPath,
+          relativeStart,
+          relativeEnd
+        };
+      } else {
+        // Selection spans multiple fields - use only the part in this field
+        const relativeEnd = entry.fieldEndInDisplay - entry.fieldStartInDisplay;
+        return {
+          path: entry.jsonPath,
+          relativeStart,
+          relativeEnd
+        };
+      }
+    }
+  }
+
+  // Selection is outside any mapped field (in headers/labels)
+  return { path: null, relativeStart: displayStart, relativeEnd: displayEnd };
+};
 
 function App() {
   const [data, setData] = useState<DataRow[]>([]);
@@ -14,8 +56,8 @@ function App() {
   const [editingEvidenceIndex, setEditingEvidenceIndex] = useState<number | null>(null);
   const [mode, setMode] = useState<'browse' | 'edit' | 'select'>('browse');
   const [selectedText, setSelectedText] = useState<{
-    input?: { start: number; end: number; text: string };
-    output?: { start: number; end: number; text: string };
+    input?: SelectedTextInfo;
+    output?: SelectedTextInfo;
   }>({});
   const [leftPanelWidth] = useState(50); // Percentage
   const [isBottomPanelCollapsed, setIsBottomPanelCollapsed] = useState(false);
@@ -45,12 +87,31 @@ function App() {
 
   const handleTextSelection = useCallback((panel: 'input' | 'output', start: number, end: number, text: string) => {
     if (mode === 'select' || mode === 'edit') {
-      setSelectedText(prev => ({
-        ...prev,
-        [panel]: { start, end, text }
-      }));
+      if (panel === 'input') {
+        // For input panel, resolve display position to JSONPath + relative position
+        const positionMap = data[currentIndex]?._inputPositionMap as InputPositionMap | undefined;
+        const { path, relativeStart, relativeEnd } = resolveDisplayPositionToPath(start, end, text, positionMap);
+
+        setSelectedText(prev => ({
+          ...prev,
+          input: {
+            start,
+            end,
+            text,
+            path_in_input: path,
+            relativeStart,
+            relativeEnd
+          }
+        }));
+      } else {
+        // For output panel, no position mapping needed
+        setSelectedText(prev => ({
+          ...prev,
+          output: { start, end, text }
+        }));
+      }
     }
-  }, [mode]);
+  }, [mode, data, currentIndex]);
 
   const handleEditCitation = useCallback((index: number) => {
     setEditingCitation(index);

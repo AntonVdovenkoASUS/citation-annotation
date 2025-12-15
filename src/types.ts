@@ -1,9 +1,22 @@
 export interface CitedEvidenceSnippet {
   text: string;
+  path_in_input: string | null;
   start_index_in_input: number;
   end_index_in_input: number;
   found_multiple_occurrences: boolean;
   occurrence_chosen: number | null;
+}
+
+// Mapping from display position to original JSONPath and relative position
+export interface PositionMapEntry {
+  jsonPath: string;
+  fieldStartInDisplay: number;
+  fieldEndInDisplay: number;
+  originalValue: string;
+}
+
+export interface InputPositionMap {
+  entries: PositionMapEntry[];
 }
 
 export interface Citation {
@@ -33,13 +46,22 @@ export interface DataRow {
   [key: string]: any;
 }
 
+export interface SelectedTextInfo {
+  start: number;
+  end: number;
+  text: string;
+  path_in_input?: string | null;
+  relativeStart?: number;
+  relativeEnd?: number;
+}
+
 export interface AppState {
   data: DataRow[];
   currentIndex: number;
   editingCitation: number | null;
   selectedText: {
-    input?: { start: number; end: number; text: string };
-    output?: { start: number; end: number; text: string };
+    input?: SelectedTextInfo;
+    output?: SelectedTextInfo;
   };
   mode: 'browse' | 'edit' | 'select';
 }

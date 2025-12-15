@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Citation, CitedEvidenceSnippet } from '../types';
+import { Citation, CitedEvidenceSnippet, SelectedTextInfo } from '../types';
 
 interface CitationListProps {
   citations: Citation[];
@@ -11,8 +11,8 @@ interface CitationListProps {
   onEditEvidence?: (evidenceIndex: number | null) => void;
   onUpdateCitation?: (citation: Citation) => void;
   selectedText: {
-    input?: { start: number; end: number; text: string };
-    output?: { start: number; end: number; text: string };
+    input?: SelectedTextInfo;
+    output?: SelectedTextInfo;
   };
   mode: 'browse' | 'edit' | 'select';
   onModeChange: (mode: 'browse' | 'edit' | 'select') => void;
@@ -82,25 +82,30 @@ const CitationList: React.FC<CitationListProps> = ({
       const newSnippets = [...editingCitation.cited_evidence_snippets];
       // @ts-ignore - TypeScript can't narrow the type here
       if (newSnippets[evidenceIndex]) {
+        // Use relative indices if path_in_input is available, otherwise use display indices
+        const startIdx = inputText.relativeStart !== undefined ? inputText.relativeStart : inputText.start;
+        const endIdx = inputText.relativeEnd !== undefined ? inputText.relativeEnd : inputText.end;
+
         // @ts-ignore - TypeScript can't narrow the type here
         newSnippets[evidenceIndex] = {
           // @ts-ignore - TypeScript can't narrow the type here
           ...newSnippets[evidenceIndex],
           text: inputText.text,
-          start_index_in_input: inputText.start,
-          end_index_in_input: inputText.end
+          path_in_input: inputText.path_in_input !== undefined ? inputText.path_in_input : null,
+          start_index_in_input: startIdx,
+          end_index_in_input: endIdx
         };
-        
+
         setEditingCitation(prev => prev ? {
           ...prev,
           cited_evidence_snippets: newSnippets
         } : null);
         setManualInput(prev => ({
           ...prev,
-          inputStart: inputText.start.toString(),
-          inputEnd: inputText.end.toString()
+          inputStart: startIdx.toString(),
+          inputEnd: endIdx.toString()
         }));
-        
+
         // Don't update parent component here - wait for manual input changes
       }
     }
@@ -155,15 +160,16 @@ const CitationList: React.FC<CitationListProps> = ({
 
   const handleAddEvidence = () => {
     if (!editingCitation) return;
-    
+
     const newSnippet: CitedEvidenceSnippet = {
       text: '',
+      path_in_input: null,
       start_index_in_input: 0,
       end_index_in_input: 0,
       found_multiple_occurrences: false,
       occurrence_chosen: 0
     };
-    
+
     setEditingCitation(prev => prev ? {
       ...prev,
       cited_evidence_snippets: [...prev.cited_evidence_snippets, newSnippet]
@@ -346,6 +352,9 @@ const CitationList: React.FC<CitationListProps> = ({
                             )}
                             
                             <div className="text-xs text-gray-500">
+                              {snippet.path_in_input && (
+                                <div className="text-blue-600 font-mono mb-1">Path: {snippet.path_in_input}</div>
+                              )}
                               [{snippet.start_index_in_input}:{snippet.end_index_in_input}] "{snippet.text.substring(0, 60)}{snippet.text.length > 60 ? '...' : ''}"
                             </div>
                           </div>
@@ -392,7 +401,7 @@ const CitationList: React.FC<CitationListProps> = ({
                       <strong>Evidence ({citation.cited_evidence_snippets.length} snippets):</strong>
                       {citation.cited_evidence_snippets.map((snippet, i) => (
                         <div key={i} className="ml-2 mt-1">
-                          #{i+1} [{snippet.start_index_in_input}:{snippet.end_index_in_input}]: 
+                          #{i+1} {snippet.path_in_input && <span className="text-blue-600 font-mono text-xs">[{snippet.path_in_input}]</span>} [{snippet.start_index_in_input}:{snippet.end_index_in_input}]:
                           <span className="italic"> {snippet.text.substring(0, 40)}...</span>
                         </div>
                       ))}

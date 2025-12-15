@@ -26,8 +26,8 @@ const ExportButton: React.FC<ExportButtonProps> = ({ data }) => {
             }
           });
         }
-        // Old format: export as-is (without _original field if present)
-        const { _original, ...exportRow } = row;
+        // Old format: export as-is (without internal fields)
+        const { _original, _inputPositionMap, ...exportRow } = row;
         return JSON.stringify(exportRow);
       }).join('\n');
       

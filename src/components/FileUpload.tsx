@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { DataRow } from '../types';
+import { DataRow, PositionMapEntry, InputPositionMap } from '../types';
 
 interface FileUploadProps {
   onFileUpload: (data: DataRow[]) => void;
@@ -18,9 +18,34 @@ const decodeUnicodeEscapes = (str: string): string => {
   }
 };
 
-// Format input_data object into readable text
-const formatInputData = (inputData: Record<string, any>): string => {
-  const sections: string[] = [];
+interface FormatResult {
+  text: string;
+  positionMap: InputPositionMap;
+}
+
+// Format input_data object into readable text with position mapping
+const formatInputDataWithMapping = (inputData: Record<string, any>): FormatResult => {
+  const entries: PositionMapEntry[] = [];
+  let currentPosition = 0;
+  const parts: string[] = [];
+
+  const appendText = (text: string) => {
+    parts.push(text);
+    currentPosition += text.length;
+  };
+
+  const appendFieldValue = (jsonPath: string, value: string) => {
+    const fieldStartInDisplay = currentPosition;
+    appendText(value);
+    const fieldEndInDisplay = currentPosition;
+
+    entries.push({
+      jsonPath,
+      fieldStartInDisplay,
+      fieldEndInDisplay,
+      originalValue: value
+    });
+  };
 
   for (const [key, value] of Object.entries(inputData)) {
     // Extract section name from key (e.g., "$.opdNote[0]" -> "OPD Note")
@@ -32,30 +57,49 @@ const formatInputData = (inputData: Record<string, any>): string => {
       .trim();
 
     if (Array.isArray(value) && value.length > 0) {
-      for (const item of value) {
+      for (let itemIndex = 0; itemIndex < value.length; itemIndex++) {
+        const item = value[itemIndex];
         if (typeof item === 'object' && item !== null) {
-          sections.push(`=== ${sectionName} ===`);
+          // Add section header
+          if (parts.length > 0) {
+            appendText('\n');
+          }
+          appendText(`=== ${sectionName} ===`);
+
           for (const [fieldKey, fieldValue] of Object.entries(item)) {
             if (fieldValue && typeof fieldValue === 'string' && fieldValue.trim()) {
               const fieldName = fieldKey
                 .replace(/([A-Z])/g, ' $1')
                 .replace(/^./, str => str.toUpperCase())
                 .trim();
-              sections.push(`\n[${fieldName}]\n${fieldValue}`);
-            } else if (fieldValue && typeof fieldValue === 'object') {
+
+              // Build JSONPath for this field
+              const jsonPath = `${key}[${itemIndex}].${fieldKey}`;
+
+              appendText(`\n\n[${fieldName}]\n`);
+              appendFieldValue(jsonPath, fieldValue);
+
+            } else if (fieldValue && typeof fieldValue === 'object' && !Array.isArray(fieldValue)) {
               // Handle nested objects like reviewOfSystems or physicalExamination
               const fieldName = fieldKey
                 .replace(/([A-Z])/g, ' $1')
                 .replace(/^./, str => str.toUpperCase())
                 .trim();
-              sections.push(`\n[${fieldName}]`);
+
+              appendText(`\n\n[${fieldName}]`);
+
               for (const [subKey, subValue] of Object.entries(fieldValue as Record<string, any>)) {
                 if (subValue && typeof subValue === 'string' && subValue.trim()) {
                   const subFieldName = subKey
                     .replace(/([A-Z])/g, ' $1')
                     .replace(/^./, str => str.toUpperCase())
                     .trim();
-                  sections.push(`  ${subFieldName}: ${subValue}`);
+
+                  // Build JSONPath for nested field
+                  const jsonPath = `${key}[${itemIndex}].${fieldKey}.${subKey}`;
+
+                  appendText(`\n  ${subFieldName}: `);
+                  appendFieldValue(jsonPath, subValue);
                 }
               }
             }
@@ -65,7 +109,10 @@ const formatInputData = (inputData: Record<string, any>): string => {
     }
   }
 
-  return sections.join('\n');
+  return {
+    text: parts.join(''),
+    positionMap: { entries }
+  };
 };
 
 // Check if data is in the new format (has input_data and generated_response)
@@ -75,17 +122,21 @@ const isNewFormat = (json: any): boolean => {
 
 // Convert new format to internal DataRow format
 const convertNewFormatToDataRow = (json: any): DataRow => {
-  const inputText = formatInputData(json.input_data);
+  const { text: inputText, positionMap } = formatInputDataWithMapping(json.input_data);
   const outputText = json.generated_response || '';
+
+  // Load existing annotations if present
+  const existingCitations = json.annotations?.citations || [];
 
   return {
     msgs: [
       { role: 'system', content: '' },
       { role: 'user', content: decodeUnicodeEscapes(inputText) },
       { role: 'assistant', content: decodeUnicodeEscapes(outputText) },
-      { qwen3_8b_citations: { citations: [] } }
+      { qwen3_8b_citations: { citations: existingCitations } }
     ],
-    _original: json // Keep original data for export
+    _original: json, // Keep original data for export
+    _inputPositionMap: positionMap // Store position mapping for resolving selections
   };
 };
 
