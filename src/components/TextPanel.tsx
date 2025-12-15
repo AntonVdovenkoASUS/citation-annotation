@@ -1,5 +1,5 @@
 import React, { useRef, useMemo, useEffect } from 'react';
-import { Citation } from '../types';
+import { Citation, InputPositionMap } from '../types';
 
 interface TextPanelProps {
   text: string;
@@ -11,7 +11,34 @@ interface TextPanelProps {
   editingEvidenceIndex?: number | null;
   onCitationClick?: (citationIndex: number) => void;
   scrollToPosition?: number;
+  positionMap?: InputPositionMap;
 }
+
+// Helper function to convert relative indices (within a JSONPath field) to display indices
+const convertRelativeToDisplayIndices = (
+  pathInInput: string | null | undefined,
+  relativeStart: number,
+  relativeEnd: number,
+  positionMap: InputPositionMap | undefined
+): { displayStart: number; displayEnd: number } | null => {
+  if (!pathInInput || !positionMap || positionMap.entries.length === 0) {
+    // No path or no position map - assume indices are already display indices
+    return { displayStart: relativeStart, displayEnd: relativeEnd };
+  }
+
+  // Find the entry matching this JSONPath
+  const entry = positionMap.entries.find(e => e.jsonPath === pathInInput);
+  if (!entry) {
+    // Path not found in map - can't convert
+    return null;
+  }
+
+  // Convert relative indices to display indices
+  const displayStart = entry.fieldStartInDisplay + relativeStart;
+  const displayEnd = entry.fieldStartInDisplay + relativeEnd;
+
+  return { displayStart, displayEnd };
+};
 
 const TextPanel: React.FC<TextPanelProps> = ({
   text,
@@ -22,7 +49,8 @@ const TextPanel: React.FC<TextPanelProps> = ({
   editingCitation,
   editingEvidenceIndex,
   onCitationClick,
-  scrollToPosition
+  scrollToPosition,
+  positionMap
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -67,18 +95,18 @@ const TextPanel: React.FC<TextPanelProps> = ({
   // Get all spans that need highlighting
   const highlights = useMemo(() => {
     const colors = ['bg-yellow-200', 'bg-green-200', 'bg-blue-200', 'bg-pink-200', 'bg-purple-200'];
-    const spans: Array<{ 
-      start: number; 
-      end: number; 
-      color: string; 
+    const spans: Array<{
+      start: number;
+      end: number;
+      color: string;
       citationIndex: number;
       evidenceIndex?: number;
       isEditingEvidence?: boolean;
     }> = [];
-    
+
     citations.forEach((citation, citationIndex) => {
       const color = colors[citationIndex % colors.length];
-      
+
       if (panel === 'output') {
         spans.push({
           start: citation.statement_start_index_in_analysis,
@@ -90,21 +118,32 @@ const TextPanel: React.FC<TextPanelProps> = ({
         citation.cited_evidence_snippets.forEach((snippet, evidenceIndex) => {
           if (snippet.start_index_in_input >= 0 && snippet.end_index_in_input >= 0) {
             const isEditingEvidence = editingCitation === citationIndex && editingEvidenceIndex === evidenceIndex;
-            spans.push({
-              start: snippet.start_index_in_input,
-              end: snippet.end_index_in_input,
-              color,
-              citationIndex,
-              evidenceIndex,
-              isEditingEvidence
-            });
+
+            // Convert relative indices to display indices if path_in_input is present
+            const displayIndices = convertRelativeToDisplayIndices(
+              snippet.path_in_input,
+              snippet.start_index_in_input,
+              snippet.end_index_in_input,
+              positionMap
+            );
+
+            if (displayIndices) {
+              spans.push({
+                start: displayIndices.displayStart,
+                end: displayIndices.displayEnd,
+                color,
+                citationIndex,
+                evidenceIndex,
+                isEditingEvidence
+              });
+            }
           }
         });
       }
     });
-    
+
     return spans.sort((a, b) => a.start - b.start);
-  }, [citations, panel, editingCitation, editingEvidenceIndex]);
+  }, [citations, panel, editingCitation, editingEvidenceIndex, positionMap]);
 
   // Create segments with overlapping highlights
   const createSegments = () => {

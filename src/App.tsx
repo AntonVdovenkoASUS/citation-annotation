@@ -224,6 +224,7 @@ function App() {
   const inputText = currentRow?.msgs[1]?.content || '';
   const outputText = currentRow?.msgs[2]?.content || '';
   const citations = currentRow?.msgs[3]?.qwen3_8b_citations?.citations || [];
+  const inputPositionMap = currentRow?._inputPositionMap as InputPositionMap | undefined;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -271,6 +272,7 @@ function App() {
                     editingCitation={editingCitation}
                     editingEvidenceIndex={editingEvidenceIndex}
                     scrollToPosition={scrollToInputPosition}
+                    positionMap={inputPositionMap}
                   />
                 </div>
               </div>
