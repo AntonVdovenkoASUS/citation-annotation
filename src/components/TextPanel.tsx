@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { Citation } from '../types';
 
 interface TextPanelProps {
@@ -9,6 +9,8 @@ interface TextPanelProps {
   mode: 'browse' | 'edit' | 'select';
   editingCitation: number | null;
   editingEvidenceIndex?: number | null;
+  onCitationClick?: (citationIndex: number) => void;
+  scrollToPosition?: number;
 }
 
 const TextPanel: React.FC<TextPanelProps> = ({
@@ -18,9 +20,49 @@ const TextPanel: React.FC<TextPanelProps> = ({
   onTextSelect,
   mode,
   editingCitation,
-  editingEvidenceIndex
+  editingEvidenceIndex,
+  onCitationClick,
+  scrollToPosition
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Handle scrolling to position when requested
+  useEffect(() => {
+    if (panel === 'input' && typeof scrollToPosition === 'number' && containerRef.current) {
+      // Find the character position in the rendered text
+      const container = containerRef.current;
+      
+      // Walk through all text nodes to find the target position
+      const walker = document.createTreeWalker(
+        container,
+        NodeFilter.SHOW_TEXT,
+        null
+      );
+      
+      let node;
+      let currentPos = 0;
+      let targetElement: Element | null = null;
+      
+      while ((node = walker.nextNode())) {
+        const textContent = node.textContent || '';
+        if (currentPos + textContent.length >= scrollToPosition) {
+          // Found the node containing our target position
+          targetElement = node.parentElement;
+          break;
+        }
+        currentPos += textContent.length;
+      }
+      
+      if (targetElement) {
+        // Scroll the target element into view
+        targetElement.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+          inline: 'nearest'
+        });
+      }
+    }
+  }, [panel, scrollToPosition]);
 
   // Get all spans that need highlighting
   const highlights = useMemo(() => {
@@ -172,12 +214,21 @@ const TextPanel: React.FC<TextPanelProps> = ({
       
       const backgroundColor = mixColors(segment.highlights);
       
+      const handleClick = () => {
+        if (panel === 'output' && onCitationClick && segment.highlights.length > 0) {
+          // Click on output text - trigger navigation to source
+          const citationIndex = segment.highlights[0].citationIndex;
+          onCitationClick(citationIndex);
+        }
+      };
+
       return (
         <span
           key={`segment-${index}`}
           className={`${isEditing ? 'ring-2 ring-blue-500' : ''} ${isEditingEvidence ? 'ring-4 ring-red-500' : ''} cursor-pointer hover:opacity-80 whitespace-pre-wrap`}
           style={{ backgroundColor }}
           title={titleText}
+          onClick={handleClick}
         >
           {segmentText}
         </span>

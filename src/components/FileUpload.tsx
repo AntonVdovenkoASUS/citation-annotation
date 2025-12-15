@@ -18,6 +18,77 @@ const decodeUnicodeEscapes = (str: string): string => {
   }
 };
 
+// Format input_data object into readable text
+const formatInputData = (inputData: Record<string, any>): string => {
+  const sections: string[] = [];
+
+  for (const [key, value] of Object.entries(inputData)) {
+    // Extract section name from key (e.g., "$.opdNote[0]" -> "OPD Note")
+    const sectionName = key
+      .replace(/^\$\./, '')
+      .replace(/\[\*?\d*\]$/, '')
+      .replace(/([A-Z])/g, ' $1')
+      .replace(/^./, str => str.toUpperCase())
+      .trim();
+
+    if (Array.isArray(value) && value.length > 0) {
+      for (const item of value) {
+        if (typeof item === 'object' && item !== null) {
+          sections.push(`=== ${sectionName} ===`);
+          for (const [fieldKey, fieldValue] of Object.entries(item)) {
+            if (fieldValue && typeof fieldValue === 'string' && fieldValue.trim()) {
+              const fieldName = fieldKey
+                .replace(/([A-Z])/g, ' $1')
+                .replace(/^./, str => str.toUpperCase())
+                .trim();
+              sections.push(`\n[${fieldName}]\n${fieldValue}`);
+            } else if (fieldValue && typeof fieldValue === 'object') {
+              // Handle nested objects like reviewOfSystems or physicalExamination
+              const fieldName = fieldKey
+                .replace(/([A-Z])/g, ' $1')
+                .replace(/^./, str => str.toUpperCase())
+                .trim();
+              sections.push(`\n[${fieldName}]`);
+              for (const [subKey, subValue] of Object.entries(fieldValue as Record<string, any>)) {
+                if (subValue && typeof subValue === 'string' && subValue.trim()) {
+                  const subFieldName = subKey
+                    .replace(/([A-Z])/g, ' $1')
+                    .replace(/^./, str => str.toUpperCase())
+                    .trim();
+                  sections.push(`  ${subFieldName}: ${subValue}`);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return sections.join('\n');
+};
+
+// Check if data is in the new format (has input_data and generated_response)
+const isNewFormat = (json: any): boolean => {
+  return json.input_data !== undefined && json.generated_response !== undefined;
+};
+
+// Convert new format to internal DataRow format
+const convertNewFormatToDataRow = (json: any): DataRow => {
+  const inputText = formatInputData(json.input_data);
+  const outputText = json.generated_response || '';
+
+  return {
+    msgs: [
+      { role: 'system', content: '' },
+      { role: 'user', content: decodeUnicodeEscapes(inputText) },
+      { role: 'assistant', content: decodeUnicodeEscapes(outputText) },
+      { qwen3_8b_citations: { citations: [] } }
+    ],
+    _original: json // Keep original data for export
+  };
+};
+
 const FileUpload: React.FC<FileUploadProps> = ({ onFileUpload }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -41,48 +112,55 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileUpload }) => {
 
         try {
           const json = JSON.parse(line);
-          
-          // Validate data format
+
+          // Check if this is the new format
+          if (isNewFormat(json)) {
+            const converted = convertNewFormatToDataRow(json);
+            parsedData.push(converted);
+            continue;
+          }
+
+          // Old format: Validate data format
           if (!json.msgs || !Array.isArray(json.msgs) || json.msgs.length < 3) {
             console.warn(`Invalid data format on line ${i + 1}, skipping`);
             continue;
           }
-          
+
           // Decode Unicode escape sequences in content fields and citations
           const processedJson = { ...json };
           processedJson.msgs = json.msgs.map((msg: any) => {
             const processedMsg = { ...msg };
-            
+
             // Decode content field
             if (msg && typeof msg.content === 'string') {
               processedMsg.content = decodeUnicodeEscapes(msg.content);
             }
-            
+
             // Decode citation fields
             if (msg?.qwen3_8b_citations?.citations) {
               processedMsg.qwen3_8b_citations = {
                 ...msg.qwen3_8b_citations,
                 citations: msg.qwen3_8b_citations.citations.map((citation: any) => ({
                   ...citation,
-                  statement_from_analysis: typeof citation.statement_from_analysis === 'string' 
-                    ? decodeUnicodeEscapes(citation.statement_from_analysis) 
+                  statement_from_analysis: typeof citation.statement_from_analysis === 'string'
+                    ? decodeUnicodeEscapes(citation.statement_from_analysis)
                     : citation.statement_from_analysis,
                   explanation: typeof citation.explanation === 'string'
                     ? decodeUnicodeEscapes(citation.explanation)
                     : citation.explanation,
                   cited_evidence_snippets: citation.cited_evidence_snippets?.map((snippet: any) => ({
                     ...snippet,
-                    text: typeof snippet.text === 'string' 
-                      ? decodeUnicodeEscapes(snippet.text) 
+                    text: typeof snippet.text === 'string'
+                      ? decodeUnicodeEscapes(snippet.text)
                       : snippet.text
                   })) || []
                 }))
               };
             }
-            
+
             return processedMsg;
           });
-          
+
           parsedData.push(processedJson);
         } catch (error) {
           console.error(`Failed to parse line ${i + 1}:`, error);

@@ -19,6 +19,7 @@ function App() {
   }>({});
   const [leftPanelWidth] = useState(50); // Percentage
   const [isBottomPanelCollapsed, setIsBottomPanelCollapsed] = useState(false);
+  const [scrollToInputPosition, setScrollToInputPosition] = useState<number | undefined>(undefined);
 
   const handleFileUpload = useCallback((parsedData: DataRow[]) => {
     setData(parsedData);
@@ -137,6 +138,27 @@ function App() {
     setData(newData);
   }, [data, currentIndex, editingCitation]);
 
+  const handleCitationClick = useCallback((citationIndex: number) => {
+    if (!data[currentIndex]) return;
+    
+    const citations = data[currentIndex]?.msgs[3]?.qwen3_8b_citations?.citations || [];
+    const citation = citations[citationIndex];
+    
+    if (!citation || citation.cited_evidence_snippets.length === 0) return;
+    
+    // Find the first valid evidence snippet with valid indices
+    const validSnippet = citation.cited_evidence_snippets.find(snippet => 
+      snippet.start_index_in_input >= 0 && snippet.end_index_in_input >= 0
+    );
+    
+    if (validSnippet) {
+      // Scroll to the position of the first evidence snippet
+      setScrollToInputPosition(validSnippet.start_index_in_input);
+      // Reset scroll position after a short delay
+      setTimeout(() => setScrollToInputPosition(undefined), 1000);
+    }
+  }, [data, currentIndex]);
+
   const currentRow = data[currentIndex];
   const inputText = currentRow?.msgs[1]?.content || '';
   const outputText = currentRow?.msgs[2]?.content || '';
@@ -187,6 +209,7 @@ function App() {
                     mode={mode}
                     editingCitation={editingCitation}
                     editingEvidenceIndex={editingEvidenceIndex}
+                    scrollToPosition={scrollToInputPosition}
                   />
                 </div>
               </div>
@@ -210,6 +233,7 @@ function App() {
                     mode={mode}
                     editingCitation={editingCitation}
                     editingEvidenceIndex={editingEvidenceIndex}
+                    onCitationClick={handleCitationClick}
                   />
                 </div>
               </div>

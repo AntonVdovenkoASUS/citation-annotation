@@ -14,7 +14,22 @@ const ExportButton: React.FC<ExportButtonProps> = ({ data }) => {
 
     try {
       // Convert each data row to JSON string, then join with newlines
-      const jsonlContent = data.map(row => JSON.stringify(row)).join('\n');
+      const jsonlContent = data.map(row => {
+        // Check if this was converted from the new format
+        if (row._original) {
+          // Export in new format with citations added
+          const citations = row.msgs[3]?.qwen3_8b_citations?.citations || [];
+          return JSON.stringify({
+            ...row._original,
+            annotations: {
+              citations: citations
+            }
+          });
+        }
+        // Old format: export as-is (without _original field if present)
+        const { _original, ...exportRow } = row;
+        return JSON.stringify(exportRow);
+      }).join('\n');
       
       // Create Blob object
       const blob = new Blob([jsonlContent], { type: 'application/jsonl' });
