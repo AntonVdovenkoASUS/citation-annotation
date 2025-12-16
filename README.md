@@ -1,3 +1,6 @@
+# Citation to Exclude
+14, 27 (Index Math Notation starting with 1)
+
 # Citation Annotation Tool
 
 A web application for annotating citation relationships in conversational data. This tool allows users to upload JSONL files containing conversation data and manually annotate citations between source text and generated responses.
