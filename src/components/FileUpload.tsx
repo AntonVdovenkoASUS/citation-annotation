@@ -128,6 +128,10 @@ const convertNewFormatToDataRow = (json: any): DataRow => {
   // Load existing annotations if present
   const existingCitations = json.annotations?.citations || [];
 
+  // Extract instruction and inst_name if present
+  const instruction = json.instruction ? decodeUnicodeEscapes(json.instruction) : undefined;
+  const instName = json.inst_name ? decodeUnicodeEscapes(json.inst_name) : undefined;
+
   return {
     msgs: [
       { role: 'system', content: '' },
@@ -136,7 +140,9 @@ const convertNewFormatToDataRow = (json: any): DataRow => {
       { qwen3_8b_citations: { citations: existingCitations } }
     ],
     _original: json, // Keep original data for export
-    _inputPositionMap: positionMap // Store position mapping for resolving selections
+    _inputPositionMap: positionMap, // Store position mapping for resolving selections
+    _instruction: instruction, // Store instruction for display
+    _instName: instName // Store instruction name for display
   };
 };
 

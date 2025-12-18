@@ -43,6 +43,8 @@ export interface Message {
 
 export interface DataRow {
   msgs: Message[];
+  _instruction?: string;
+  _instName?: string;
   [key: string]: any;
 }
 
