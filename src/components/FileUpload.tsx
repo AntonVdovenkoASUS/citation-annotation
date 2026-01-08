@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { DataRow, PositionMapEntry, InputPositionMap } from '../types';
+import { parseSourceLocator, formatOutputPath } from '../utils/jsonPathUtils';
 
 interface FileUploadProps {
   onFileUpload: (data: DataRow[]) => void;
@@ -48,10 +49,13 @@ const formatInputDataWithMapping = (inputData: Record<string, any>): FormatResul
   };
 
   for (const [key, value] of Object.entries(inputData)) {
+    // Parse the key to determine if it's a JSONPath expression
+    const locator = parseSourceLocator(key);
+
     // Extract section name from key (e.g., "$.opdNote[0]" -> "OPD Note")
     const sectionName = key
       .replace(/^\$\./, '')
-      .replace(/\[\*?\d*\]$/, '')
+      .replace(/\[\*?\d*,?\d*\]$/, '')
       .replace(/([A-Z])/g, ' $1')
       .replace(/^./, str => str.toUpperCase())
       .trim();
@@ -73,8 +77,8 @@ const formatInputDataWithMapping = (inputData: Record<string, any>): FormatResul
                 .replace(/^./, str => str.toUpperCase())
                 .trim();
 
-              // Build JSONPath for this field
-              const jsonPath = `${key}[${itemIndex}].${fieldKey}`;
+              // Build JSONPath for this field using SourceLocator
+              const jsonPath = formatOutputPath(locator, key, itemIndex, fieldKey, true);
 
               appendText(`\n\n[${fieldName}]\n`);
               appendFieldValue(jsonPath, fieldValue);
@@ -95,8 +99,8 @@ const formatInputDataWithMapping = (inputData: Record<string, any>): FormatResul
                     .replace(/^./, str => str.toUpperCase())
                     .trim();
 
-                  // Build JSONPath for nested field
-                  const jsonPath = `${key}[${itemIndex}].${fieldKey}.${subKey}`;
+                  // Build JSONPath for nested field using SourceLocator
+                  const jsonPath = formatOutputPath(locator, key, itemIndex, `${fieldKey}.${subKey}`, true);
 
                   appendText(`\n  ${subFieldName}: `);
                   appendFieldValue(jsonPath, subValue);
